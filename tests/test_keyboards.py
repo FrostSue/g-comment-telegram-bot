@@ -13,10 +13,11 @@ def test_main_menu_keyboard_structure():
 
 
 def test_review_action_keyboard_callbacks():
-    review_id = "test_review_123"
-    keyboard = build_review_action_keyboard(review_id)
+    token = "a" * 16
+    keyboard = build_review_action_keyboard(token)
     assert len(keyboard.inline_keyboard) == 2
     callbacks = [btn.callback_data for row in keyboard.inline_keyboard for btn in row]
-    assert f"approve:{review_id}" in callbacks
-    assert f"regen:{review_id}" in callbacks
-    assert f"skip:{review_id}" in callbacks
+    assert f"approve:{token}" in callbacks
+    assert f"regen:{token}" in callbacks
+    assert f"skip:{token}" in callbacks
+    assert all(len(cb.encode("utf-8")) <= 64 for cb in callbacks)
