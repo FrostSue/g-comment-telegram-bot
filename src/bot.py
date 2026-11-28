@@ -1,6 +1,7 @@
 """Telegram bot implementation for Google Business review management."""
 
 import asyncio
+import hashlib
 import logging
 from typing import Any, Dict, Optional
 from aiogram import Bot, Dispatcher, F
@@ -29,6 +30,18 @@ google_client = GoogleBusinessClient()
 engine = GeminiReplyEngine()
 
 review_cache: Dict[str, Dict[str, Any]] = {}
+token_to_review_id: Dict[str, str] = {}
+review_id_to_token: Dict[str, str] = {}
+
+
+def get_short_token(review_id: str) -> str:
+    """Generate or retrieve a safe 16-character token within Telegram 64-byte callback limit."""
+    if review_id in review_id_to_token:
+        return review_id_to_token[review_id]
+    token = hashlib.sha256(review_id.encode("utf-8")).hexdigest()[:16]
+    token_to_review_id[token] = review_id
+    review_id_to_token[review_id] = token
+    return token
 
 
 def format_stars(rating: int) -> str:
@@ -87,7 +100,8 @@ async def handle_pending_reviews(message: Message) -> None:
                 review_text=review.comment_text
             )
 
-            review_cache[review.review_id] = {
+            token = get_short_token(review.review_id)
+            review_cache[token] = {
                 "review": review,
                 "draft": draft
             }
@@ -105,13 +119,16 @@ async def handle_pending_reviews(message: Message) -> None:
 
             await message.answer(
                 card_text,
-                reply_markup=build_review_action_keyboard(review.review_id),
+                reply_markup=build_review_action_keyboard(token),
                 parse_mode="Markdown"
             )
 
     except Exception as error:
         logger.error("Failed to fetch pending reviews: %s", error)
-        await status_msg.edit_text(f"❌ Yorumlar alınırken bir hata oluştu: {error}")
+        try:
+            await status_msg.edit_text(f"❌ Yorumlar alınırken bir hata oluştu: {error}")
+        except Exception:
+            await message.answer(f"❌ Yorumlar alınırken bir hata oluştu: {error}")
 
 
 @dp.message(F.text == "📊 İstatistikler")
@@ -186,8 +203,8 @@ async def handle_check_now(message: Message) -> None:
 @dp.callback_query(F.data.startswith("approve:"))
 async def handle_approve_callback(callback: CallbackQuery) -> None:
     """Approve and publish the drafted response directly to Google Maps."""
-    review_id = callback.data.split(":", 1)[1]
-    cached_data = review_cache.get(review_id)
+    token = callback.data.split(":", 1)[1]
+    cached_data = review_cache.get(token)
 
     if not cached_data or "draft" not in cached_data:
         await callback.answer("Taslak verisi bulunamadı, lütfen listeyi yenileyin.", show_alert=True)
@@ -198,7 +215,7 @@ async def handle_approve_callback(callback: CallbackQuery) -> None:
 
     try:
         await callback.answer("Google Haritalar'a gönderiliyor...")
-        success = google_client.post_reply(review_id=review_id, reply_text=draft)
+        success = google_client.post_reply(review_id=review.review_id, reply_text=draft)
 
         if success:
             review.is_replied = True
@@ -218,15 +235,15 @@ async def handle_approve_callback(callback: CallbackQuery) -> None:
             await callback.answer("❌ Yanıt gönderilemedi. Lütfen tekrar deneyin.", show_alert=True)
 
     except Exception as error:
-        logger.error("Failed to dispatch reply for review %s: %s", review_id, error)
+        logger.error("Failed to dispatch reply for review %s: %s", review.review_id, error)
         await callback.answer(f"Hata: {error}", show_alert=True)
 
 
 @dp.callback_query(F.data.startswith("regen:"))
 async def handle_regen_callback(callback: CallbackQuery) -> None:
     """Generate an alternative response draft using Gemini."""
-    review_id = callback.data.split(":", 1)[1]
-    cached_data = review_cache.get(review_id)
+    token = callback.data.split(":", 1)[1]
+    cached_data = review_cache.get(token)
 
     if not cached_data:
         await callback.answer("Yorum verisi bulunamadı.", show_alert=True)
@@ -255,21 +272,21 @@ async def handle_regen_callback(callback: CallbackQuery) -> None:
         if callback.message:
             await callback.message.edit_text(
                 updated_card,
-                reply_markup=build_review_action_keyboard(review_id),
+                reply_markup=build_review_action_keyboard(token),
                 parse_mode="Markdown"
             )
         await callback.answer("Yenilenen taslak hazır!")
 
     except Exception as error:
-        logger.error("Failed to regenerate reply for review %s: %s", review_id, error)
+        logger.error("Failed to regenerate reply for token %s: %s", token, error)
         await callback.answer(f"Hata: {error}", show_alert=True)
 
 
 @dp.callback_query(F.data.startswith("skip:"))
 async def handle_skip_callback(callback: CallbackQuery) -> None:
     """Skip answering the review for now."""
-    review_id = callback.data.split(":", 1)[1]
-    cached_data = review_cache.get(review_id)
+    token = callback.data.split(":", 1)[1]
+    cached_data = review_cache.get(token)
     author = cached_data["review"].author_name if cached_data else "Müşteri"
 
     if callback.message:
