@@ -7,7 +7,8 @@ def test_settings_initialization():
     settings = Settings(
         TELEGRAM_BOT_TOKEN="mock_bot_token",
         TELEGRAM_ADMIN_CHAT_ID=123456789,
-        GEMINI_API_KEY="mock_gemini_key"
+        GEMINI_API_KEY="mock_gemini_key",
+        GEMINI_MODEL="gemini-2.5-flash"
     )
     assert settings.telegram_bot_token == "mock_bot_token"
     assert settings.telegram_admin_chat_id == 123456789
