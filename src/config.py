@@ -1,0 +1,70 @@
+"""Configuration management using Pydantic Settings."""
+
+from functools import lru_cache
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables."""
+
+    telegram_bot_token: str = Field(
+        ...,
+        alias="TELEGRAM_BOT_TOKEN",
+        description="Telegram bot token obtained from BotFather"
+    )
+    telegram_admin_chat_id: int = Field(
+        ...,
+        alias="TELEGRAM_ADMIN_CHAT_ID",
+        description="Authorized Telegram Chat ID for administrative actions"
+    )
+
+    gemini_api_key: str = Field(
+        default="",
+        alias="GEMINI_API_KEY",
+        description="Google Gemini API key for response drafting"
+    )
+    gemini_model: str = Field(
+        default="gemini-2.5-flash",
+        alias="GEMINI_MODEL",
+        description="Gemini model identifier"
+    )
+
+    google_business_account_id: str = Field(
+        default="",
+        alias="GOOGLE_BUSINESS_ACCOUNT_ID",
+        description="Google Business account resource ID"
+    )
+    google_business_location_id: str = Field(
+        default="",
+        alias="GOOGLE_BUSINESS_LOCATION_ID",
+        description="Google Business location resource ID"
+    )
+    google_oauth_token_file: str = Field(
+        default="token.json",
+        alias="GOOGLE_OAUTH_TOKEN_FILE",
+        description="Path to stored Google OAuth token credentials"
+    )
+    google_oauth_client_secrets_file: str = Field(
+        default="client_secrets.json",
+        alias="GOOGLE_OAUTH_CLIENT_SECRETS_FILE",
+        description="Path to Google Cloud client secrets credentials"
+    )
+
+    log_level: str = Field(
+        default="INFO",
+        alias="LOG_LEVEL",
+        description="Logging level threshold"
+    )
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore"
+    )
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Retrieve cached application settings instance."""
+    return Settings()
