@@ -27,23 +27,23 @@ def get_main_menu_keyboard() -> ReplyKeyboardMarkup:
     )
 
 
-def build_review_action_keyboard(review_id: str) -> InlineKeyboardMarkup:
-    """Build inline approval actions for a pending review card."""
+def build_review_action_keyboard(token: str) -> InlineKeyboardMarkup:
+    """Build inline approval actions for a pending review card using short token."""
     buttons = [
         [
             InlineKeyboardButton(
                 text="✅ Onayla & Haritaya Gönder",
-                callback_data=f"approve:{review_id}"
+                callback_data=f"approve:{token}"
             )
         ],
         [
             InlineKeyboardButton(
                 text="🔄 Farklı Cevap Üret",
-                callback_data=f"regen:{review_id}"
+                callback_data=f"regen:{token}"
             ),
             InlineKeyboardButton(
                 text="⏭️ Pas Geç",
-                callback_data=f"skip:{review_id}"
+                callback_data=f"skip:{token}"
             )
         ]
     ]
