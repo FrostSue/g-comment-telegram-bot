@@ -15,4 +15,6 @@ RUN pip install --no-cache-dir .
 
 COPY src/ ./src/
 
+EXPOSE 8080
+
 CMD ["python", "-m", "src.bot"]
