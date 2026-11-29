@@ -18,6 +18,9 @@ def get_main_menu_keyboard() -> ReplyKeyboardMarkup:
         [
             KeyboardButton(text="🕒 Son Yorumlar"),
             KeyboardButton(text="🔍 Yeni Yorumları Kontrol Et"),
+        ],
+        [
+            KeyboardButton(text="⚙️ Sistem Durumu"),
         ]
     ]
     return ReplyKeyboardMarkup(
