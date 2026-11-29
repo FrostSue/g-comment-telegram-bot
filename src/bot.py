@@ -297,11 +297,57 @@ async def handle_skip_callback(callback: CallbackQuery) -> None:
     await callback.answer("Yorum pas geçildi.")
 
 
+async def background_review_monitor() -> None:
+    """Periodically scan for new unreplied reviews and notify administrator."""
+    while True:
+        try:
+            await asyncio.sleep(900)
+            reviews = google_client.fetch_reviews(page_size=20)
+            pending = [r for r in reviews if not r.is_replied]
+            for review in pending:
+                token = get_short_token(review.review_id)
+                if token not in review_cache:
+                    draft = engine.generate_reply(
+                        customer_name=review.author_name,
+                        star_rating=review.star_rating,
+                        review_text=review.comment_text
+                    )
+                    review_cache[token] = {
+                        "review": review,
+                        "draft": draft
+                    }
+                    stars = format_stars(review.star_rating)
+                    comment_content = review.comment_text if review.comment_text.strip() else "*(Müşteri metin yazmadan sadece puan verdi)*"
+                    card_text = (
+                        f"🔔 *Yeni Harita Yorumu Tespit Edildi!*\n\n"
+                        f"👤 *Müşteri:* {review.author_name}\n"
+                        f"🌟 *Puan:* {stars} ({review.star_rating}/5)\n"
+                        f"💬 *Yorum:* {comment_content}\n\n"
+                        f"🤖 *Önerilen Hamdi Usta Cevabı:*\n"
+                        f"_{draft}_"
+                    )
+                    await bot.send_message(
+                        chat_id=settings.telegram_admin_chat_id,
+                        text=card_text,
+                        reply_markup=build_review_action_keyboard(token),
+                        parse_mode="Markdown"
+                    )
+        except asyncio.CancelledError:
+            break
+        except Exception as error:
+            logger.warning("Background review monitor error: %s", error)
+
+
 async def start_bot() -> None:
-    """Start Telegram bot polling service."""
+    """Start Telegram bot polling service with graceful session shutdown."""
     logger.info("Starting Google Comment Telegram Bot...")
-    await bot.delete_webhook(drop_pending_updates=True)
-    await dp.start_polling(bot)
+    monitor_task = asyncio.create_task(background_review_monitor())
+    try:
+        await bot.delete_webhook(drop_pending_updates=True)
+        await dp.start_polling(bot)
+    finally:
+        monitor_task.cancel()
+        await bot.session.close()
 
 
 def main() -> None:
