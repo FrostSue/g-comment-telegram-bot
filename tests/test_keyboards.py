@@ -5,11 +5,12 @@ from src.keyboards import build_review_action_keyboard, get_main_menu_keyboard
 
 def test_main_menu_keyboard_structure():
     keyboard = get_main_menu_keyboard()
-    assert len(keyboard.keyboard) == 2
+    assert len(keyboard.keyboard) == 3
     button_texts = [btn.text for row in keyboard.keyboard for btn in row]
     assert "📋 Bekleyen Yorumlar" in button_texts
     assert "📊 İstatistikler" in button_texts
     assert "🕒 Son Yorumlar" in button_texts
+    assert "⚙️ Sistem Durumu" in button_texts
 
 
 def test_review_action_keyboard_callbacks():
