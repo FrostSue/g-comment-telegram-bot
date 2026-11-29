@@ -82,11 +82,21 @@ class GoogleBusinessClient:
             return self._session.request(method, url, **kwargs)
 
     def get_credentials(self) -> Credentials:
-        """Acquire or refresh valid OAuth2 credentials."""
+        """Acquire or refresh valid OAuth2 credentials with cloud environment bootstrapping."""
         if self._credentials and self._credentials.valid:
             return self._credentials
 
+        settings = get_settings()
         token_path = Path(self.token_file)
+        if not token_path.exists() and settings.google_oauth_token_json:
+            token_path.parent.mkdir(parents=True, exist_ok=True)
+            token_path.write_text(settings.google_oauth_token_json.strip(), encoding="utf-8")
+
+        secrets_path = Path(self.client_secrets_file)
+        if not secrets_path.exists() and settings.google_oauth_client_secrets_json:
+            secrets_path.parent.mkdir(parents=True, exist_ok=True)
+            secrets_path.write_text(settings.google_oauth_client_secrets_json.strip(), encoding="utf-8")
+
         if token_path.exists():
             try:
                 self._credentials = Credentials.from_authorized_user_file(str(token_path), SCOPES)
