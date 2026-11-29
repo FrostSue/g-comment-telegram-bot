@@ -306,11 +306,16 @@ async def handle_skip_callback(callback: CallbackQuery) -> None:
 async def handle_status_command(message: Message) -> None:
     """Display bot operating state and background monitor schedule."""
     check_str = last_check_timestamp.strftime("%d.%m.%Y %H:%M:%S") if last_check_timestamp else "Henüz yapılmadı"
+    if settings.polling_interval_minutes % 60 == 0:
+        frequency_str = f"Her {settings.polling_interval_minutes // 60} saatte bir"
+    else:
+        frequency_str = f"Her {settings.polling_interval_minutes} dakikada bir"
+
     status_text = (
         "⚙️ *Tamircim Oto Tamir | Sistem Durumu*\n\n"
         "🟢 *Bot Durumu:* Aktif & Çalışıyor\n"
         f"🔄 *Otomatik Tarama:* {'Açık' if settings.auto_notify_enabled else 'Kapalı'}\n"
-        f"⏱️ *Tarama Sıklığı:* Her {settings.polling_interval_minutes} dakikada bir\n"
+        f"⏱️ *Tarama Sıklığı:* {frequency_str}\n"
         f"🕒 *Son Otomatik Kontrol:* `{check_str}`\n"
         f"👤 *Yetkili Yönetici ID:* `{settings.telegram_admin_chat_id}`"
     )
