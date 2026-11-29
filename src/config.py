@@ -50,6 +50,22 @@ class Settings(BaseSettings):
         alias="GOOGLE_OAUTH_CLIENT_SECRETS_FILE",
         description="Path to Google Cloud client secrets credentials"
     )
+    google_oauth_token_json: str = Field(
+        default="",
+        alias="GOOGLE_OAUTH_TOKEN_JSON",
+        description="Raw JSON string of OAuth token for containerized deployments"
+    )
+    google_oauth_client_secrets_json: str = Field(
+        default="",
+        alias="GOOGLE_OAUTH_CLIENT_SECRETS_JSON",
+        description="Raw JSON string of client secrets for containerized deployments"
+    )
+
+    port: int = Field(
+        default=8080,
+        alias="PORT",
+        description="HTTP port for container health checks"
+    )
 
     log_level: str = Field(
         default="INFO",
