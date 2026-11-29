@@ -22,8 +22,10 @@ share/python-wheels/
 MANIFEST
 
 .env
+.env*
 .env.local
 .env.*.local
+.env.cloud
 *.db
 *.sqlite
 *.sqlite3
