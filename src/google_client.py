@@ -9,6 +9,8 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from pydantic import BaseModel, Field
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from src.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -54,6 +56,30 @@ class GoogleBusinessClient:
         self.token_file = token_file or settings.google_oauth_token_file
         self.client_secrets_file = client_secrets_file or settings.google_oauth_client_secrets_file
         self._credentials: Optional[Credentials] = None
+        self._session = self._create_session()
+
+    def _create_session(self) -> requests.Session:
+        session = requests.Session()
+        retries = Retry(
+            total=4,
+            backoff_factor=1,
+            status_forcelist=[429, 500, 502, 503, 504],
+            allowed_methods=["GET", "PUT", "POST"]
+        )
+        adapter = HTTPAdapter(max_retries=retries)
+        session.mount("https://", adapter)
+        session.mount("http://", adapter)
+        return session
+
+    def _execute_request(self, method: str, url: str, **kwargs) -> requests.Response:
+        """Execute request with automatic session re-establishment on transient SSL termination."""
+        kwargs.setdefault("timeout", 30)
+        try:
+            return self._session.request(method, url, **kwargs)
+        except requests.exceptions.SSLError as ssl_error:
+            logger.warning("Transient SSL error caught, refreshing session: %s", ssl_error)
+            self._session = self._create_session()
+            return self._session.request(method, url, **kwargs)
 
     def get_credentials(self) -> Credentials:
         """Acquire or refresh valid OAuth2 credentials."""
@@ -100,7 +126,7 @@ class GoogleBusinessClient:
         params = {"pageSize": page_size}
         headers = self._get_auth_headers()
 
-        response = requests.get(url, headers=headers, params=params, timeout=30)
+        response = self._execute_request("GET", url, headers=headers, params=params)
         response.raise_for_status()
         data = response.json()
 
@@ -152,7 +178,7 @@ class GoogleBusinessClient:
         headers = self._get_auth_headers()
         payload = {"comment": reply_text}
 
-        response = requests.put(url, headers=headers, json=payload, timeout=30)
+        response = self._execute_request("PUT", url, headers=headers, json=payload)
         response.raise_for_status()
         return response.status_code in (200, 201)
 
