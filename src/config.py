@@ -74,7 +74,7 @@ class Settings(BaseSettings):
     )
 
     polling_interval_minutes: int = Field(
-        default=15,
+        default=180,
         alias="POLLING_INTERVAL_MINUTES",
         description="Interval in minutes between automatic review scans"
     )
