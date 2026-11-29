@@ -24,7 +24,7 @@ This bot connects to the Google Business Profile API to monitor reviews for your
 
 ## Continuous Execution
 
-The bot includes an automatic background poller scanning for new customer reviews periodically (default every 15 minutes). When a new review is detected, an interactive approval notification card is immediately dispatched to your Telegram chat.
+The bot includes an automatic background poller scanning for new customer reviews periodically (default every 3 hours / 180 minutes). When a new review is detected, an interactive approval notification card is immediately dispatched to your Telegram chat.
 
 ## Environment Variables
 
