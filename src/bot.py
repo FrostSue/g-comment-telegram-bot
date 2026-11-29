@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import logging
+from datetime import datetime
 from typing import Any, Dict, Optional
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
@@ -32,6 +33,7 @@ engine = GeminiReplyEngine()
 review_cache: Dict[str, Dict[str, Any]] = {}
 token_to_review_id: Dict[str, str] = {}
 review_id_to_token: Dict[str, str] = {}
+last_check_timestamp: Optional[datetime] = None
 
 
 def get_short_token(review_id: str) -> str:
@@ -59,7 +61,8 @@ async def handle_start(message: Message) -> None:
         "Aşağıdaki menüden veya komutlardan dilediğin işlemi başlatabilirsin:\n"
         "• *📋 Bekleyen Yorumlar:* Yanıt bekleyen yorumları ve önerilen taslakları getirir.\n"
         "• *📊 İstatistikler:* Toplam yorum, ortalama puan ve yıldız dağılımını gösterir.\n"
-        "• *🕒 Son Yorumlar:* En son gelen 5 yorumun durumunu listeler."
+        "• *🕒 Son Yorumlar:* En son gelen 5 yorumun durumunu listeler.\n"
+        "• *⚙️ Sistem Durumu:* Otomatik tarama periyodunu ve çalışma durumunu gösterir."
     )
     await message.answer(
         welcome_text,
@@ -297,45 +300,66 @@ async def handle_skip_callback(callback: CallbackQuery) -> None:
     await callback.answer("Yorum pas geçildi.")
 
 
+@dp.message(F.text == "⚙️ Sistem Durumu")
+@dp.message(Command("durum"))
+async def handle_status_command(message: Message) -> None:
+    """Display bot operating state and background monitor schedule."""
+    check_str = last_check_timestamp.strftime("%d.%m.%Y %H:%M:%S") if last_check_timestamp else "Henüz yapılmadı"
+    status_text = (
+        "⚙️ *Tamircim Oto Tamir | Sistem Durumu*\n\n"
+        "🟢 *Bot Durumu:* Aktif & Çalışıyor\n"
+        f"🔄 *Otomatik Tarama:* {'Açık' if settings.auto_notify_enabled else 'Kapalı'}\n"
+        f"⏱️ *Tarama Sıklığı:* Her {settings.polling_interval_minutes} dakikada bir\n"
+        f"🕒 *Son Otomatik Kontrol:* `{check_str}`\n"
+        f"👤 *Yetkili Yönetici ID:* `{settings.telegram_admin_chat_id}`"
+    )
+    await message.answer(status_text, parse_mode="Markdown")
+
+
 async def background_review_monitor() -> None:
     """Periodically scan for new unreplied reviews and notify administrator."""
+    global last_check_timestamp
+    await asyncio.sleep(5)
     while True:
         try:
-            await asyncio.sleep(900)
-            reviews = google_client.fetch_reviews(page_size=20)
-            pending = [r for r in reviews if not r.is_replied]
-            for review in pending:
-                token = get_short_token(review.review_id)
-                if token not in review_cache:
-                    draft = engine.generate_reply(
-                        customer_name=review.author_name,
-                        star_rating=review.star_rating,
-                        review_text=review.comment_text
-                    )
-                    review_cache[token] = {
-                        "review": review,
-                        "draft": draft
-                    }
-                    stars = format_stars(review.star_rating)
-                    comment_content = review.comment_text if review.comment_text.strip() else "*(Müşteri metin yazmadan sadece puan verdi)*"
-                    card_text = (
-                        f"🔔 *Yeni Harita Yorumu Tespit Edildi!*\n\n"
-                        f"👤 *Müşteri:* {review.author_name}\n"
-                        f"🌟 *Puan:* {stars} ({review.star_rating}/5)\n"
-                        f"💬 *Yorum:* {comment_content}\n\n"
-                        f"🤖 *Önerilen Hamdi Usta Cevabı:*\n"
-                        f"_{draft}_"
-                    )
-                    await bot.send_message(
-                        chat_id=settings.telegram_admin_chat_id,
-                        text=card_text,
-                        reply_markup=build_review_action_keyboard(token),
-                        parse_mode="Markdown"
-                    )
+            if settings.auto_notify_enabled:
+                last_check_timestamp = datetime.now()
+                reviews = google_client.fetch_reviews(page_size=20)
+                pending = [r for r in reviews if not r.is_replied]
+                for review in pending:
+                    token = get_short_token(review.review_id)
+                    if token not in review_cache:
+                        draft = engine.generate_reply(
+                            customer_name=review.author_name,
+                            star_rating=review.star_rating,
+                            review_text=review.comment_text
+                        )
+                        review_cache[token] = {
+                            "review": review,
+                            "draft": draft
+                        }
+                        stars = format_stars(review.star_rating)
+                        comment_content = review.comment_text if review.comment_text.strip() else "*(Müşteri metin yazmadan sadece puan verdi)*"
+                        card_text = (
+                            f"🔔 *Yeni Harita Yorumu Tespit Edildi!*\n\n"
+                            f"👤 *Müşteri:* {review.author_name}\n"
+                            f"🌟 *Puan:* {stars} ({review.star_rating}/5)\n"
+                            f"💬 *Yorum:* {comment_content}\n\n"
+                            f"🤖 *Önerilen Hamdi Usta Cevabı:*\n"
+                            f"_{draft}_"
+                        )
+                        await bot.send_message(
+                            chat_id=settings.telegram_admin_chat_id,
+                            text=card_text,
+                            reply_markup=build_review_action_keyboard(token),
+                            parse_mode="Markdown"
+                        )
         except asyncio.CancelledError:
             break
         except Exception as error:
             logger.warning("Background review monitor error: %s", error)
+
+        await asyncio.sleep(settings.polling_interval_minutes * 60)
 
 
 async def start_bot() -> None:
