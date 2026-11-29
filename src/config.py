@@ -57,6 +57,17 @@ class Settings(BaseSettings):
         description="Logging level threshold"
     )
 
+    polling_interval_minutes: int = Field(
+        default=15,
+        alias="POLLING_INTERVAL_MINUTES",
+        description="Interval in minutes between automatic review scans"
+    )
+    auto_notify_enabled: bool = Field(
+        default=True,
+        alias="AUTO_NOTIFY_ENABLED",
+        description="Enable automatic background review notifications"
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
