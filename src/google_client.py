@@ -113,7 +113,11 @@ class GoogleBusinessClient:
                         f"OAuth client secrets file not found at '{self.client_secrets_file}'"
                     )
                 flow = InstalledAppFlow.from_client_secrets_file(str(secrets_path), SCOPES)
-                self._credentials = flow.run_local_server(port=0)
+                self._credentials = flow.run_local_server(
+                    port=0,
+                    access_type="offline",
+                    prompt="consent"
+                )
 
             with open(token_path, "w", encoding="utf-8") as token_output:
                 token_output.write(self._credentials.to_json())
