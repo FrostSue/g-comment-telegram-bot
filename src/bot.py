@@ -376,12 +376,42 @@ async def handle_health_check(request: web.Request) -> web.Response:
     })
 
 
+async def handle_home_page(request: web.Request) -> web.Response:
+    """Serve basic application landing page with privacy policy link."""
+    html = (
+        "<!DOCTYPE html><html lang='tr'><head><meta charset='utf-8'>"
+        "<title>Tamircim Oto Tamir Yorum Asistanı</title></head>"
+        "<body><h1>Tamircim Oto Tamir | Google Haritalar Yorum Asistanı</h1>"
+        "<p>Bu uygulama, işletme sahibinin Google Business Profile yorumlarını "
+        "yönetmesi ve yanıtlaması için geliştirilmiş özel bir Telegram botudur.</p>"
+        "<p><a href='/privacy'>Privacy Policy / Gizlilik Politikası</a></p>"
+        "</body></html>"
+    )
+    return web.Response(text=html, content_type="text/html")
+
+
+async def handle_privacy_policy(request: web.Request) -> web.Response:
+    """Serve privacy policy page for OAuth consent configuration."""
+    html = (
+        "<!DOCTYPE html><html lang='tr'><head><meta charset='utf-8'>"
+        "<title>Gizlilik Politikası - Tamircim Oto Tamir</title></head>"
+        "<body><h1>Gizlilik Politikası (Privacy Policy)</h1>"
+        "<p>Bu uygulama yalnızca yetkili işletme sahibinin kendi Google Business "
+        "Profile yorumlarını görüntülemek ve yanıtlamak için Google OAuth verilerine "
+        "erişir. Üçüncü taraflarla hiçbir kullanıcı verisi paylaşılmaz veya satılmaz.</p>"
+        "</body></html>"
+    )
+    return web.Response(text=html, content_type="text/html")
+
+
 async def start_bot() -> None:
     """Start Telegram bot polling service and health check server."""
     logger.info("Starting Google Comment Telegram Bot...")
     app = web.Application()
     app.router.add_get("/", handle_health_check)
     app.router.add_get("/health", handle_health_check)
+    app.router.add_get("/home", handle_home_page)
+    app.router.add_get("/privacy", handle_privacy_policy)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, host="0.0.0.0", port=settings.port)
